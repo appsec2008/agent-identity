@@ -187,8 +187,11 @@ class Mandate:
     """Permission from a principal for one agent to act, with limits.
 
     A mandate names the actions the agent may take, the largest
-    amount it may commit in one action (``max_amount_cents``), and
-    the period in which the permission is valid. A mandate can have
+    amount it may commit in one action (``max_amount_cents``), the
+    largest total it may commit across one session
+    (``session_max_amount_cents``, ``None`` when the mandate states
+    no session total), and the period in which the permission is
+    valid. A mandate can have
     a parent mandate (``parent_mandate_id``) when permission was
     delegated in steps; the chain of parents is the mandate lineage.
 
@@ -209,6 +212,7 @@ class Mandate:
     max_amount_cents: int
     valid_from: str
     valid_until: str
+    session_max_amount_cents: Optional[int] = None
     currency: str = "USD"
     parent_mandate_id: Optional[str] = None
     in_flight_disposition: str = DISPOSITION_ABORT
@@ -232,6 +236,11 @@ class Mandate:
         _require_non_negative_cents(
             "max_amount_cents", self.max_amount_cents
         )
+        if self.session_max_amount_cents is not None:
+            _require_non_negative_cents(
+                "session_max_amount_cents",
+                self.session_max_amount_cents,
+            )
         _require_currency(self.currency)
         if parse_timestamp(self.valid_from) > parse_timestamp(
             self.valid_until
@@ -270,6 +279,7 @@ class Mandate:
             "agent_id": self.agent_id,
             "allowed_actions": list(self.allowed_actions),
             "max_amount_cents": self.max_amount_cents,
+            "session_max_amount_cents": self.session_max_amount_cents,
             "currency": self.currency,
             "valid_from": self.valid_from,
             "valid_until": self.valid_until,
@@ -288,6 +298,9 @@ class Mandate:
             agent_id=data["agent_id"],
             allowed_actions=tuple(data["allowed_actions"]),
             max_amount_cents=data["max_amount_cents"],
+            session_max_amount_cents=data.get(
+                "session_max_amount_cents"
+            ),
             currency=data.get("currency", "USD"),
             valid_from=data["valid_from"],
             valid_until=data["valid_until"],
@@ -453,8 +466,13 @@ class SessionContext:
 
     The snapshot states which agent and mandate the session belongs
     to, when it was captured, and whether the session was
-    authenticated. The checker refuses to guess when the snapshot
-    is missing, belongs to a different agent or mandate, or is too
+    authenticated, and how much the agent has already committed in
+    this session (``spent_cents``: completed actions plus sent
+    actions not yet accepted, in the mandate currency).
+    ``spent_cents`` is ``None`` when the snapshot does not state a
+    total; the checker then refuses to guess a session total.
+    The checker also refuses to guess when the snapshot is
+    missing, belongs to a different agent or mandate, or is too
     old under the policy.
     """
 
@@ -463,6 +481,7 @@ class SessionContext:
     mandate_id: str
     captured_at: str
     authenticated: bool = True
+    spent_cents: Optional[int] = None
     version: int = 1
 
     def __post_init__(self) -> None:
@@ -470,6 +489,8 @@ class SessionContext:
         _require_text("agent_id", self.agent_id)
         _require_text("mandate_id", self.mandate_id)
         parse_timestamp(self.captured_at)
+        if self.spent_cents is not None:
+            _require_non_negative_cents("spent_cents", self.spent_cents)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -478,6 +499,7 @@ class SessionContext:
             "mandate_id": self.mandate_id,
             "captured_at": self.captured_at,
             "authenticated": self.authenticated,
+            "spent_cents": self.spent_cents,
             "version": self.version,
         }
 
@@ -489,6 +511,7 @@ class SessionContext:
             mandate_id=data["mandate_id"],
             captured_at=data["captured_at"],
             authenticated=data.get("authenticated", True),
+            spent_cents=data.get("spent_cents"),
             version=data.get("version", 1),
         )
 

@@ -8,7 +8,7 @@ The model proposes an action. A deterministic checker decides. The checker reads
 - `deny`: the action breaks a clear limit, such as the mandate cap, an expired or revoked mandate, or an intent that tries to widen permission.
 - `ask_a_person`: an input is missing or inputs conflict, or the amount is near the mandate limit. The checker escalates instead of guessing.
 
-An intent may narrow permission (a lower ceiling than the mandate cap) but never widen it. Every decision produces a decision record that cites each input by hash and version and stores the full pinned inputs, so the decision can be replayed exactly.
+An intent may narrow permission (a lower ceiling than the mandate cap) but never widen it. A mandate may also cap the whole session (`session_max_amount_cents`): the checker adds the amount already committed in the session, from the pinned snapshot (`spent_cents`), to the proposed amount, and denies an order that takes the session total over its cap — so the chapter's $20,000 order passes with nothing committed and fails after $10,000 already counts against a $25,000 session cap. A snapshot that states no committed amount escalates to a person; an unstated total is never read as zero. Every decision produces a decision record that cites each input by hash and version and stores the full pinned inputs, so the decision can be replayed exactly.
 
 ## Files
 
@@ -16,7 +16,7 @@ An intent may narrow permission (a lower ceiling than the mandate cap) but never
 | --- | --- |
 | `checker.py` | The checker: `check_action`, `replay_decision`, `decision_matches_replay`, `CHECKER_VERSION`. |
 | `test_checker.py` | Tests for allow, deny, and ask-a-person paths, intent narrowing and widening, ontology conflict, revoked ancestor, and replay. |
-| `demo.py` | Seven printed cases: inside the mandate, over the cap, near the limit, missing session context, intent widening, ontology version conflict, and replay. |
+| `demo.py` | Eight printed cases: inside the mandate, over the cap, near the limit, missing session context, intent widening, ontology version conflict, a session total over its cap, and replay. |
 
 ## Run
 

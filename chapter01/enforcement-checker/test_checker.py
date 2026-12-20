@@ -316,5 +316,66 @@ class CheckerRecordTests(unittest.TestCase):
         self.assertFalse(decision_matches_replay(tampered))
 
 
+
+class SessionTotalTests(unittest.TestCase):
+    """The chapter's session example: a $25,000 session cap."""
+
+    def decide_session(self, amount_cents, spent_cents):
+        inputs = build_inputs()
+        mandate = replace(
+            inputs["mandate"], session_max_amount_cents=2_500_000
+        )
+        return decide(
+            mandate=mandate,
+            action=replace(inputs["action"], amount_cents=amount_cents),
+            intent=replace(inputs["intent"], mandate_id=mandate.mandate_id),
+            objective=replace(
+                inputs["objective"], mandate_id=mandate.mandate_id
+            ),
+            session_context=replace(
+                inputs["session_context"],
+                mandate_id=mandate.mandate_id,
+                spent_cents=spent_cents,
+            ),
+        )
+
+    def test_order_passes_when_nothing_spent_yet(self):
+        # $20,000 order, $0 already committed, $25,000 session cap.
+        decision = self.decide_session(2_000_000, 0)
+        self.assertEqual(decision.outcome, "allow")
+
+    def test_same_order_denied_after_earlier_spending(self):
+        # The same $20,000 order fails once $10,000 already counts
+        # against the $25,000 session cap, even though the order
+        # alone sits inside the $25,000 per-action cap.
+        decision = self.decide_session(2_000_000, 1_000_000)
+        self.assertEqual(decision.outcome, "deny")
+        self.assertIn("over_session_cap", decision.reason_codes)
+        self.assertTrue(decision_matches_replay(decision))
+
+    def test_unstated_session_spend_asks_a_person(self):
+        # A snapshot with no stated total is never read as zero.
+        decision = self.decide_session(500_000, None)
+        self.assertEqual(decision.outcome, "ask_a_person")
+        self.assertIn("missing_session_spend", decision.reason_codes)
+
+    def test_near_session_limit_asks_a_person(self):
+        # $18,400 on top of $5,000 committed reaches $23,400,
+        # above 90 percent of the $25,000 session cap.
+        decision = self.decide_session(1_840_000, 500_000)
+        self.assertEqual(decision.outcome, "ask_a_person")
+        self.assertIn("near_session_limit", decision.reason_codes)
+
+    def test_no_session_cap_means_no_session_check(self):
+        # Mandates that state no session total keep the old
+        # behaviour: the per-action cap alone decides.
+        inputs = build_inputs()
+        decision = decide(
+            session_context=replace(
+                inputs["session_context"], spent_cents=9_900_000
+            )
+        )
+        self.assertEqual(decision.outcome, "allow")
+
 if __name__ == "__main__":
     unittest.main()

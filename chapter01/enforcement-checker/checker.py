@@ -24,6 +24,15 @@ same decision record, which is what makes replay possible:
 decision record and ``decision_matches_replay`` compares the
 result with the original.
 
+When the mandate states a session total
+(``session_max_amount_cents``), the checker adds the amount
+already committed in the session, from the pinned session
+snapshot, to the proposed amount. A total over the session cap
+is denied even when the single action sits inside the per-action
+cap. A snapshot that does not state the amount already committed
+escalates to a person; the checker never treats an unstated
+total as zero.
+
 An intent may narrow permission but never widen it. An intent
 ceiling below the mandate cap binds the agent to the lower amount.
 An intent ceiling above the mandate cap is a widening attempt and
@@ -417,6 +426,53 @@ def check_action(
                 f"policy {policy.policy_id} version {policy.version} "
                 f"allows at most "
                 f"{policy.max_session_context_age_seconds} seconds.",
+            )
+
+    # Session total: the mandate may cap the whole session, not
+    # only one action. Amounts already committed count against
+    # that cap, so a small order can still be denied late in a
+    # session. Only compare in the mandate currency.
+    if (
+        mandate.session_max_amount_cents is not None
+        and action.currency == mandate.currency
+    ):
+        session_cap = mandate.session_max_amount_cents
+        if session_context is None or session_context.spent_cents is None:
+            findings.ask(
+                "missing_session_spend",
+                "Mandate "
+                f"{mandate.mandate_id} caps the session total at "
+                f"{format_money(session_cap, mandate.currency)}, but "
+                "the pinned session snapshot does not state how "
+                "much the agent has already committed in this "
+                "session. The checker will not treat an unstated "
+                "total as zero.",
+            )
+        elif session_context.spent_cents + action.amount_cents > session_cap:
+            findings.deny(
+                "over_session_cap",
+                f"Amount {amount} plus "
+                f"{format_money(session_context.spent_cents, mandate.currency)} "
+                "already committed in this session exceeds the "
+                "session cap of "
+                f"{format_money(session_cap, mandate.currency)} "
+                f"in mandate {mandate.mandate_id}.",
+            )
+        elif (
+            session_cap > 0
+            and (session_context.spent_cents + action.amount_cents)
+            * 10000
+            >= session_cap * policy.ask_threshold_basis_points
+        ):
+            percent = policy.ask_threshold_basis_points // 100
+            findings.ask(
+                "near_session_limit",
+                f"Amount {amount} brings the session total to "
+                f"{format_money(session_context.spent_cents + action.amount_cents, mandate.currency)}, "
+                f"at or above {percent} percent of the session "
+                f"cap of {format_money(session_cap, mandate.currency)}; "
+                "a person must approve amounts this close to the "
+                "session limit.",
             )
 
     # Ontology version agreement.

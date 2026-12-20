@@ -164,7 +164,23 @@ def main() -> None:
         check_action(**conflicting),
     )
 
-    print("Case 7: replay the Case 2 decision record.")
+    session_total = dict(inputs)
+    session_total["mandate"] = replace(
+        mandate, session_max_amount_cents=2_500_000
+    )
+    session_total["action"] = replace(
+        inputs["action"], amount_cents=2_000_000
+    )
+    session_total["session_context"] = replace(
+        inputs["session_context"], spent_cents=1_000_000
+    )
+    show(
+        "Case 7: $20,000 order after $10,000 already committed "
+        "in this session, under a $25,000 session cap.",
+        check_action(**session_total),
+    )
+
+    print("Case 8: replay the Case 2 decision record.")
     print(
         "  replay reproduces outcome, reasons, and input hashes: "
         f"{decision_matches_replay(over_cap_decision)}"
