@@ -12,14 +12,14 @@ This code works and is tested, but do not put it directly into production. Befor
 
 - The Google Docs are the source of truth for the book text.
 - This repository is the source of truth for the code.
-- The two are cross-linked: each chapter row below links to its code folder and, once the chapter text exists, to its Google Doc. Chapter 1 text is written and linked. Chapters 2–10 exist as outline Google Docs, linked below; their chapter text follows after the author's verdict on Chapter 1.
+- The two are cross-linked: each chapter row below links to its code folder and, once the chapter text exists, to its Google Doc. Chapters 1 and 2 are written and linked. Chapters 3–10 exist as outline Google Docs, linked below; their text follows after the author's review of Chapter 2.
 
 ## Chapters
 
 | Chapter | Title | Code | Book text |
 | --- | --- | --- | --- |
 | 1 | Why Agents Need Their Own Identity | [chapter01/](chapter01/README.md) | [Google Doc](https://docs.google.com/document/d/1CwYefw-OIWarfJlDh8SEqwCyb75m-RLvrCi0tjDMfy8/edit) |
-| 2 | Creating, Managing, and Retiring Agent Identities | [chapter02/](chapter02/README.md) | [Outline Google Doc](https://docs.google.com/document/d/1dalgwi_9z8mWKkCazyCw52109JAF1Bk2-S6QK5ipA-w/edit) |
+| 2 | Creating, Managing, and Retiring Agent Identities | [chapter02/](chapter02/README.md) | [Chapter 2 Google Doc](https://docs.google.com/document/d/1XHizXmNFZNaH6Xm47BM2wlEkqLEiUtFgs6ikmlARRMA/edit) |
 | 3 | Naming Agents and Finding Them | [chapter03/](chapter03/README.md) | [Outline Google Doc](https://docs.google.com/document/d/1RYhpVV_KDulUAkQqF0h5nel3Ml099HVT8GfmL5GTvKA/edit) |
 | 4 | Proving an Agent Is Who It Claims to Be | [chapter04/](chapter04/README.md) | [Outline Google Doc](https://docs.google.com/document/d/1GaptG5BAFGOyzRR3UdoMyqIH5UjkhjzNaxb4sHbrFgE/edit) |
 | 5 | Giving Agents Limited Permission to Act for People | [chapter05/](chapter05/README.md) | [Outline Google Doc](https://docs.google.com/document/d/1nuf7z6k00nEDRBdLdhR7HixgKhWyrkOZS1dMWahXkWU/edit) |
@@ -61,7 +61,35 @@ The page has one panel per Chapter 1 use case, and every result comes from the r
 
 Full instructions are in [chapter01/README.md](chapter01/README.md).
 
-Chapters 2–10 currently contain a README each, describing the planned use cases for that chapter. Code lands in those folders when the chapter text lands, so the code always matches the printed chapter. No placeholder code is kept in the repository.
+Chapter 2 code has four use cases:
+
+| Use case | What it shows |
+| --- | --- |
+| [chapter02/agent-registration/](chapter02/agent-registration/README.md) | Registration under a principal, sponsor, and operator, with a versioned, hash-chained identity record. Duplicate, clone, missing-person, and retired-identifier attempts are each rejected with their own reason code. |
+| [chapter02/lifecycle/](chapter02/lifecycle/README.md) | Created, approved, active, suspended, revoked, retired — each move with its authorised actor. Revocation and retirement are one-way; a successor inherits records, never live authority. |
+| [chapter02/orphan-detection/](chapter02/orphan-detection/README.md) | Every orphan agent listed with each missing or inactive responsible record named, and the sponsor handover that clears a finding. |
+| [chapter02/revocation-budget/](chapter02/revocation-budget/README.md) | The declared 3600-second (60-minute) revocation bound divided across publication, propagation, cache lifetime, and child expiry, then judged against measured drill times. A scope downgrade counts as a revocation event. |
+
+## Try Chapter 2 in your browser
+
+From the repository root:
+
+```bash
+python3 chapter02/ui/server.py
+```
+
+Then open <http://127.0.0.1:8765> in a browser (stop the Chapter 1 UI first, or add `--port 8766`). The page has one panel per Chapter 2 use case, and every result comes from the real code:
+
+| Panel | What to try | Expected result |
+| --- | --- | --- |
+| 1 · Registration | Duplicate, clone, missing sponsor, retired identifier presets | Each **rejected** with its own reason code; a new catalogue agent registers in the created state. |
+| 2 · Lifecycle | Full lifecycle; revoked agent tries to return | Created to retired in six record versions; the revoked return is **rejected** — revocation is one-way. |
+| 3 · Orphan detection | Sponsor leaves + legacy agent | Three findings, each missing record named; naming a new sponsor clears the procurement agent's finding. |
+| 4 · Revocation budget | The book's budget, supplier-portal drill | Budget fits (3000 of 3600 seconds); the drill **fails** at 4000 seconds, 400 over the bound. |
+
+Full instructions are in [chapter02/README.md](chapter02/README.md).
+
+Chapters 3–10 currently contain a README each, describing the planned use cases for that chapter. Code lands in those folders when the chapter text lands, so the code always matches the printed chapter. No placeholder code is kept in the repository.
 
 ## Run the tests
 
@@ -82,6 +110,11 @@ python3 chapter01/enforcement-checker/demo.py
 python3 chapter01/revocation-cascade/demo.py
 python3 chapter01/procurement-case/demo.py
 python3 chapter01/ui/server.py   # then open http://127.0.0.1:8765
+python3 chapter02/agent-registration/demo.py
+python3 chapter02/lifecycle/demo.py
+python3 chapter02/orphan-detection/demo.py
+python3 chapter02/revocation-budget/demo.py
+python3 chapter02/ui/server.py   # then open http://127.0.0.1:8765
 ```
 
 The procurement demo writes its evidence bundle to `chapter01/procurement-case/evidence-bundle.json` and then verifies the bundle hashes and signature and replays the decision.
@@ -94,7 +127,8 @@ common/       Shared library: records, canonical JSON and SHA-256
 chapter01/    Chapter 1 use cases, one folder per use case,
               plus ui/ — the interactive web UI (one panel
               per use case).
-chapter02/    Chapter 2 planned use cases (README only for now).
+chapter02/    Chapter 2 use cases (registration, lifecycle,
+              orphan detection, revocation budget), plus ui/.
 ...
 chapter10/    Chapter 10 planned use cases (README only for now).
 AGENTS.md     Guide for any coding agent working in this repository.

@@ -43,6 +43,33 @@ ALL_DISPOSITIONS = (
     DISPOSITION_COMPENSATE,
 )
 
+# The states an agent identity passes through (Chapter 2). Only an
+# active identity may act. Revoked and retired identities keep their
+# records for evidence, but neither state can return to active, and
+# a retired identifier is never reused.
+STATE_CREATED = "created"
+STATE_APPROVED = "approved"
+STATE_ACTIVE = "active"
+STATE_SUSPENDED = "suspended"
+STATE_REVOKED = "revoked"
+STATE_RETIRED = "retired"
+ALL_AGENT_STATES = (
+    STATE_CREATED,
+    STATE_APPROVED,
+    STATE_ACTIVE,
+    STATE_SUSPENDED,
+    STATE_REVOKED,
+    STATE_RETIRED,
+)
+
+# The standing of a person record (principal, sponsor, operator).
+# "left" means the person has left the organisation or the team;
+# "retired" means the record itself has been closed.
+PERSON_ACTIVE = "active"
+PERSON_LEFT = "left"
+PERSON_RETIRED = "retired"
+ALL_PERSON_STATUSES = (PERSON_ACTIVE, PERSON_LEFT, PERSON_RETIRED)
+
 
 def parse_timestamp(value: str) -> datetime:
     """Parse an ISO 8601 timestamp that carries a time zone.
@@ -113,6 +140,7 @@ class Principal:
     principal_id: str
     display_name: str
     kind: str  # "person" or "organization"
+    status: str = PERSON_ACTIVE
     version: int = 1
 
     def __post_init__(self) -> None:
@@ -120,12 +148,17 @@ class Principal:
         _require_text("display_name", self.display_name)
         if self.kind not in ("person", "organization"):
             raise ValueError('kind must be "person" or "organization"')
+        if self.status not in ALL_PERSON_STATUSES:
+            raise ValueError(
+                "status must be one of " + ", ".join(ALL_PERSON_STATUSES)
+            )
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "principal_id": self.principal_id,
             "display_name": self.display_name,
             "kind": self.kind,
+            "status": self.status,
             "version": self.version,
         }
 
@@ -135,6 +168,7 @@ class Principal:
             principal_id=data["principal_id"],
             display_name=data["display_name"],
             kind=data["kind"],
+            status=data.get("status", PERSON_ACTIVE),
             version=data.get("version", 1),
         )
 
@@ -143,8 +177,9 @@ class Principal:
 class AgentIdentity:
     """The identity record for one agent.
 
-    ``status`` is ``"active"``, ``"suspended"``, or ``"retired"``.
-    Only an active identity can act under a mandate.
+    ``status`` is one of the Chapter 2 lifecycle states: created,
+    approved, active, suspended, revoked, or retired. Only an
+    active identity can act under a mandate.
     """
 
     agent_id: str
@@ -157,9 +192,9 @@ class AgentIdentity:
         _require_text("agent_id", self.agent_id)
         _require_text("display_name", self.display_name)
         _require_text("principal_id", self.principal_id)
-        if self.status not in ("active", "suspended", "retired"):
+        if self.status not in ALL_AGENT_STATES:
             raise ValueError(
-                'status must be "active", "suspended", or "retired"'
+                "status must be one of " + ", ".join(ALL_AGENT_STATES)
             )
 
     def to_dict(self) -> dict[str, Any]:
@@ -178,6 +213,96 @@ class AgentIdentity:
             display_name=data["display_name"],
             principal_id=data["principal_id"],
             status=data.get("status", "active"),
+            version=data.get("version", 1),
+        )
+
+
+
+@dataclass(frozen=True)
+class Sponsor:
+    """The person answerable for one agent's purpose (Chapter 2).
+
+    The sponsor asked for the agent, owns its stated purpose, and
+    approves it before it becomes active. When the sponsor leaves
+    and nobody takes over, the agent is an orphan: it still runs,
+    but no named person answers for it.
+    """
+
+    sponsor_id: str
+    display_name: str
+    team: str
+    status: str = PERSON_ACTIVE
+    version: int = 1
+
+    def __post_init__(self) -> None:
+        _require_text("sponsor_id", self.sponsor_id)
+        _require_text("display_name", self.display_name)
+        _require_text("team", self.team)
+        if self.status not in ALL_PERSON_STATUSES:
+            raise ValueError(
+                "status must be one of " + ", ".join(ALL_PERSON_STATUSES)
+            )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "sponsor_id": self.sponsor_id,
+            "display_name": self.display_name,
+            "team": self.team,
+            "status": self.status,
+            "version": self.version,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Sponsor":
+        return cls(
+            sponsor_id=data["sponsor_id"],
+            display_name=data["display_name"],
+            team=data["team"],
+            status=data.get("status", PERSON_ACTIVE),
+            version=data.get("version", 1),
+        )
+
+
+@dataclass(frozen=True)
+class Operator:
+    """The person or team that runs one agent (Chapter 2).
+
+    The operator starts, suspends, and retires the agent and owns
+    revocation delivery. The operator is not the sponsor: the
+    sponsor owns the purpose, the operator owns the running.
+    """
+
+    operator_id: str
+    display_name: str
+    team: str
+    status: str = PERSON_ACTIVE
+    version: int = 1
+
+    def __post_init__(self) -> None:
+        _require_text("operator_id", self.operator_id)
+        _require_text("display_name", self.display_name)
+        _require_text("team", self.team)
+        if self.status not in ALL_PERSON_STATUSES:
+            raise ValueError(
+                "status must be one of " + ", ".join(ALL_PERSON_STATUSES)
+            )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "operator_id": self.operator_id,
+            "display_name": self.display_name,
+            "team": self.team,
+            "status": self.status,
+            "version": self.version,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Operator":
+        return cls(
+            operator_id=data["operator_id"],
+            display_name=data["display_name"],
+            team=data["team"],
+            status=data.get("status", PERSON_ACTIVE),
             version=data.get("version", 1),
         )
 

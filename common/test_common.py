@@ -13,8 +13,12 @@ from common.evidence import (
 )
 from common.hashing import canonical_json, hash_inputs, hash_record, sha256_hex
 from common.records import (
+    AgentIdentity,
     DecisionRecord,
     Mandate,
+    Operator,
+    Principal,
+    Sponsor,
     format_money,
     parse_timestamp,
 )
@@ -162,6 +166,82 @@ class EvidenceBundleTests(unittest.TestCase):
         self.assertTrue(
             any("not checked" in error for error in errors)
         )
+
+
+class Chapter2RecordTests(unittest.TestCase):
+    """Sponsor, operator, principal status, lifecycle states."""
+
+    def test_sponsor_and_operator_round_trip(self):
+        sponsor = Sponsor(
+            sponsor_id="sponsor-1",
+            display_name="Priya Nair",
+            team="Procurement",
+            status="left",
+        )
+        operator = Operator(
+            operator_id="operator-1",
+            display_name="Platform Team",
+            team="Platform",
+        )
+        self.assertEqual(Sponsor.from_dict(sponsor.to_dict()), sponsor)
+        self.assertEqual(
+            Operator.from_dict(operator.to_dict()), operator
+        )
+
+    def test_principal_status_defaults_active_and_round_trips(self):
+        principal = Principal(
+            principal_id="principal-1",
+            display_name="Operations Director",
+            kind="person",
+        )
+        self.assertEqual(principal.status, "active")
+        retired = Principal(
+            principal_id="principal-1",
+            display_name="Operations Director",
+            kind="person",
+            status="retired",
+            version=2,
+        )
+        self.assertEqual(
+            Principal.from_dict(retired.to_dict()), retired
+        )
+        # Old dictionaries without a status still load.
+        old = principal.to_dict()
+        del old["status"]
+        self.assertEqual(Principal.from_dict(old).status, "active")
+
+    def test_agent_identity_accepts_every_lifecycle_state(self):
+        for state in (
+            "created",
+            "approved",
+            "active",
+            "suspended",
+            "revoked",
+            "retired",
+        ):
+            identity = AgentIdentity(
+                agent_id="agent-1",
+                display_name="Procurement Agent",
+                principal_id="principal-1",
+                status=state,
+            )
+            self.assertEqual(identity.status, state)
+        with self.assertRaises(ValueError):
+            AgentIdentity(
+                agent_id="agent-1",
+                display_name="Procurement Agent",
+                principal_id="principal-1",
+                status="deleted",
+            )
+
+    def test_person_records_reject_unknown_status(self):
+        with self.assertRaises(ValueError):
+            Sponsor(
+                sponsor_id="sponsor-1",
+                display_name="Priya Nair",
+                team="Procurement",
+                status="on_leave",
+            )
 
 
 if __name__ == "__main__":
