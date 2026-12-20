@@ -9,8 +9,8 @@ This code works and is tested, but do not put it directly into production. Befor
 ## What this chapter teaches
 
 - An agent is registered before it acts, under three named people: the accountable principal who gives permission, the sponsor who owns the purpose, and the operator who runs the agent. The registration record states the purpose and declares the revocation budget, is versioned from its first day, and chains each version to the hash of the version before it. Registration gives the agent no authority.
-- A duplicate registration, a clone claiming the identity, and reuse of a retired identifier are three different failures, rejected with three different reason codes.
-- The identity passes through created, approved, active, suspended, revoked, and retired. Each move names who may trigger it, and every move writes a new record version with its actor and time. Only an active agent may act. Revocation and retirement are one-way, retirement requires credentials destroyed and mandates terminated to be confirmed, and a successor inherits records without live authority.
+- A duplicate registration, a copy claiming the identity, and reuse of a retired identifier are three different failures, rejected with three different reason codes.
+- The identity passes through created, approved, active, suspended, revoked, and retired. Each move names who may trigger it, and every move writes a new record version with its actor and time. Only an active agent may act. Revocation and retirement are one-way, retirement requires the principal's decision, finance confirmation that open work is closed, credentials destroyed, and mandates terminated to be confirmed, and a successor inherits records without live authority.
 - When the sponsor leaves or a responsible record is deleted, the agent becomes an orphan: still running, with nobody named answerable for it. The orphan check lists every orphan with each missing record named, and naming a new sponsor is recorded as a new record version.
 - The declared revocation bound is divided across publication, propagation, cache lifetime, and child expiry, and the four stages add up for the slowest enforcement point. A drill then tests the claim with measured times. A scope downgrade counts as a revocation event and must meet the same bound.
 
@@ -18,11 +18,11 @@ This code works and is tested, but do not put it directly into production. Befor
 
 | Use case | Folder | What it shows |
 | --- | --- | --- |
-| Agent registration | [agent-registration/](agent-registration/README.md) | Principal, sponsor, and operator records; a versioned, hash-chained identity record; duplicate, clone, missing-person, and retired-identifier rejection. |
+| Agent registration | [agent-registration/](agent-registration/README.md) | Principal, sponsor, and operator records; a versioned, hash-chained identity record; duplicate, copy, missing-person, and retired-identifier rejection. |
 | Lifecycle | [lifecycle/](lifecycle/README.md) | Created to retired with named actors, one-way revocation, retirement confirmations, and a successor that inherits records, never live authority. |
 | Orphan detection | [orphan-detection/](orphan-detection/README.md) | Every orphan agent listed with each missing or inactive record named, and the sponsor handover that clears a finding. |
 | Revocation budget | [revocation-budget/](revocation-budget/README.md) | The 3600-second (60-minute) bound divided across four stages (3000 seconds, 600 headroom), judged against measured drill times. |
-| Interactive web UI | [ui/](ui/README.md) | One browser panel per use case, calling the real code above. Clone the agent, skip approval, make the sponsor leave, stretch the cache. |
+| Interactive web UI | [ui/](ui/README.md) | One browser panel per use case, calling the real code above. Copy the agent, skip approval, make the sponsor leave, stretch the cache. |
 
 Shared records, hashing, signing, and evidence bundles live in [`../common/`](../common/). Chapter 2 adds `Sponsor` and `Operator` records, principal status, and the six lifecycle states there, so later chapters reuse them. Python 3.10 or later is enough; there is nothing to install. Run everything from the repository root so the imports resolve.
 
@@ -70,8 +70,8 @@ The procurement agent is already registered. Use the presets, or edit the identi
 | --- | --- |
 | Register a new catalogue agent | **Registered**, created state, record version 1. Registration gives it no authority; the sponsor must still approve it. |
 | Duplicate submission | **Rejected**, `duplicate_registration`: the same identifier with the same principal, purpose, and workload. The existing record stands. |
-| Clone, same identifier | **Rejected**, `clone_rejected`: the identifier is claimed from a different workload. One identifier names one agent. |
-| Clone, new identifier | **Rejected**, `clone_rejected`: a live agent already holds this principal, purpose, and workload. |
+| Copy, same identifier | **Rejected**, `clone_rejected`: the identifier is claimed from a different workload. One identifier names one agent. |
+| Copy, new identifier | **Rejected**, `clone_rejected`: a live agent already holds this principal, purpose, and workload. |
 | Sponsor with no record | **Rejected**, `missing_sponsor_record`: nobody named owns the purpose, so no identity is created. |
 | Reuse a retired identifier | **Rejected**, `retired_id_reused`: the identifier belonged to a retired agent and is never reused. |
 
@@ -82,7 +82,7 @@ The procurement agent is already registered. Use the presets, or edit the identi
 | Full lifecycle to retirement | Created → approved → active → suspended → active → retired, versions 1 to 6. The operator's attempt to restart the suspended agent is refused (`actor_not_authorised_for_transition`); only the sponsor can. The history chain verifies. |
 | Skip approval | **Rejected**, `illegal_transition`: the sponsor must approve before the operator can activate. |
 | Revoked agent tries to return | **Rejected**, `illegal_transition`: revocation is one-way. The record can still be retired to close it. |
-| Retire without confirmations | First **rejected**, `retirement_confirmations_missing`; with credentials destroyed and mandates terminated confirmed, retirement is accepted and both times are in the record. |
+| Retire without confirmations | First **rejected**, `retirement_confirmations_missing`; with the principal's decision, finance confirmation, credentials destroyed, and mandates terminated confirmed, retirement is accepted and both times are in the record. |
 | Hand over to a successor | `agent-procurement-02` registered in the created state, inheriting the evidence and history records, with live authority inherited: **no**, and a new mandate required: **yes**. |
 
 ### Panel 3 — Orphan detection
@@ -120,7 +120,7 @@ The declared bound is 3600 seconds (60 minutes). The allocations and the drill m
 
 | File | Contents |
 | --- | --- |
-| `agent-registration/registry.py` | `IdentityRegistry`, `AgentRegistration`, `build_case_registry`: registration, duplicate and clone rejection, version history. |
+| `agent-registration/registry.py` | `IdentityRegistry`, `AgentRegistration`, `build_case_registry`: registration, duplicate and copy rejection, version history. |
 | `lifecycle/lifecycle.py` | `transition`, `can_act`, `register_successor`, `lifecycle_trace`: the state machine and successor inheritance. |
 | `orphan-detection/orphans.py` | `find_orphans`, `assign_new_sponsor`: the orphan list and the sponsor handover. |
 | `revocation-budget/budget.py` | `RevocationBudget`, `calculate_budget`, `judge_drill`: budget arithmetic and drill verdicts. |

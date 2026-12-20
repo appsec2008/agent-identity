@@ -31,7 +31,7 @@ Full instructions with expected results are in [../README.md](../README.md). The
 
 | Panel | Try this | Expected result |
 | --- | --- | --- |
-| 1 · Registration | Duplicate, clone, missing sponsor, retired identifier presets | Each **rejected** with its own reason code; registering a new catalogue agent is accepted in the created state. |
+| 1 · Registration | Duplicate, copy, missing sponsor, retired identifier presets | Each **rejected** with its own reason code; registering a new catalogue agent is accepted in the created state. |
 | 2 · Lifecycle | Full lifecycle preset | Created to retired in six record versions; the operator's restart of the suspended agent is refused. |
 | 2 · Lifecycle | Revoked agent tries to return | **Rejected** (`illegal_transition`); revocation is one-way. |
 | 3 · Orphan detection | Sponsor leaves + legacy agent | Three findings, each missing record named; naming a new sponsor clears the procurement agent's finding. |

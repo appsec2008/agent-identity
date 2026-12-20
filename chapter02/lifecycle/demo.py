@@ -60,7 +60,8 @@ def main() -> None:
          "2026-12-20T09:30:00Z", "Skip approval and start.")
     move(registry, "approved", SPONSOR, "sponsor",
          "2026-12-20T10:00:00Z",
-         "Purpose, operator, and revocation budget checked.")
+         "Purpose, operator, and revocation budget checked.",
+         security_checks_passed=True)
     move(registry, "active", OPERATOR, "operator",
          "2026-12-20T11:00:00Z", "Workload started.")
     print(f"  May it act now? {can_act(registry.agent(AGENT))} "
@@ -76,7 +77,9 @@ def main() -> None:
          "2027-06-01T09:00:00Z", "Replacement agent ready.")
     move(registry, "retired", PRINCIPAL, "principal",
          "2027-06-01T10:00:00Z", "Replacement agent ready.",
-         credentials_destroyed=True, mandates_terminated=True)
+         credentials_destroyed=True, mandates_terminated=True,
+             principal_decision_confirmed=True,
+             finance_confirmed_open_work_closed=True)
     print()
     print("Lifecycle trace (one row per record version):")
     for row in lifecycle_trace(registry, AGENT):

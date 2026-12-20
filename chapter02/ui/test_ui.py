@@ -3,7 +3,7 @@
 The handler logic is tested without binding a port: ``handle_api``
 routes every JSON endpoint and ``render_page`` returns the page,
 so these tests call both directly. The results asserted here are
-the book's Chapter 2 outcomes — duplicate and clone registrations
+the book's Chapter 2 outcomes — duplicate and copy registrations
 rejected, the full lifecycle trace, the orphan list with missing
 records named, and the 3600-second revocation budget with its
 failing supplier-portal drill.

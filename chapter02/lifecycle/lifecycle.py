@@ -2,9 +2,13 @@
 
 This module implements the Chapter 2 state machine. An agent
 identity passes through created, approved, active, suspended,
-revoked, and retired. Each move names who may trigger it: the
-sponsor approves, the operator activates, and the principal,
-sponsor, or operator can stop the agent. Every move produces a new
+revoked, and retired. Each move names who may trigger it, as
+Table 2.2 of the chapter states: the sponsor approves after
+security checks, the operator activates, the sponsor, a security
+officer, or the operator may suspend, and the revocation owner,
+sponsor, or a security officer may revoke. The principal decides
+retirement and the operator executes it after finance confirms
+open work is closed. Every move produces a new
 version of the registration record with the actor and time kept,
 so the trace answers who moved the agent, when, and why.
 
@@ -61,23 +65,33 @@ from common.records import (  # noqa: E402
 # somewhere else in the company is not enough.
 ALLOWED_TRANSITIONS: dict[str, dict[str, tuple[str, ...]]] = {
     STATE_CREATED: {
-        STATE_APPROVED: ("sponsor", "principal"),
-        STATE_REVOKED: ("principal", "sponsor"),
+        STATE_APPROVED: ("sponsor",),
+        STATE_REVOKED: (
+            "revocation_owner", "sponsor", "security_officer",
+        ),
         STATE_RETIRED: ("principal", "operator"),
     },
     STATE_APPROVED: {
         STATE_ACTIVE: ("operator",),
-        STATE_REVOKED: ("principal", "sponsor"),
+        STATE_REVOKED: (
+            "revocation_owner", "sponsor", "security_officer",
+        ),
         STATE_RETIRED: ("principal", "operator"),
     },
     STATE_ACTIVE: {
-        STATE_SUSPENDED: ("principal", "sponsor", "operator"),
-        STATE_REVOKED: ("principal", "sponsor", "operator"),
+        STATE_SUSPENDED: (
+            "sponsor", "security_officer", "operator",
+        ),
+        STATE_REVOKED: (
+            "revocation_owner", "sponsor", "security_officer",
+        ),
         STATE_RETIRED: ("principal", "operator"),
     },
     STATE_SUSPENDED: {
         STATE_ACTIVE: ("sponsor",),
-        STATE_REVOKED: ("principal", "sponsor", "operator"),
+        STATE_REVOKED: (
+            "revocation_owner", "sponsor", "security_officer",
+        ),
         STATE_RETIRED: ("principal", "operator"),
     },
     STATE_REVOKED: {
@@ -90,6 +104,7 @@ REASON_TRANSITIONED = "transition_recorded"
 REASON_ILLEGAL_TRANSITION = "illegal_transition"
 REASON_WRONG_ACTOR = "actor_not_authorised_for_transition"
 REASON_UNKNOWN_AGENT = "unknown_agent"
+REASON_SECURITY_CHECKS_MISSING = "security_checks_not_confirmed"
 REASON_RETIREMENT_INCOMPLETE = "retirement_confirmations_missing"
 REASON_PREDECESSOR_STILL_ACTIVE = "predecessor_still_active"
 
@@ -118,6 +133,8 @@ def _role_holder(record: AgentRegistration, role: str) -> str:
         "principal": record.principal_id,
         "sponsor": record.sponsor_id,
         "operator": record.operator_id,
+        "revocation_owner": record.revocation_owner_id,
+        "security_officer": record.security_officer_id,
     }[role]
 
 
@@ -143,15 +160,21 @@ def transition(
     reason: str,
     credentials_destroyed: bool = False,
     mandates_terminated: bool = False,
+    security_checks_passed: bool = False,
+    principal_decision_confirmed: bool = False,
+    finance_confirmed_open_work_closed: bool = False,
 ) -> TransitionDecision:
     """Move one agent to a new lifecycle state, or reject the move.
 
     The move must exist in the state machine, and the actor must
     be the person the record names for an authorised role: the
     sponsor approves, the operator activates, a suspended agent
-    returns only when its sponsor says so. Retirement additionally
-    requires ``credentials_destroyed`` and ``mandates_terminated``
-    to be confirmed, and both times are written into the record.
+    returns only when its sponsor says so. Approval requires
+    ``security_checks_passed`` to be confirmed. Retirement
+    additionally requires the principal's decision, finance
+    confirmation that open work is closed,
+    ``credentials_destroyed``, and ``mandates_terminated`` to be
+    confirmed, and the last two times are written into the record.
     A successor cannot become active while its predecessor is
     still active, so two live identities never hold the same work.
     """
@@ -190,10 +213,29 @@ def transition(
             ),
             record=record,
         )
+    if to_state == STATE_APPROVED and not security_checks_passed:
+        return TransitionDecision(
+            accepted=False,
+            reason_code=REASON_SECURITY_CHECKS_MISSING,
+            reason=(
+                "The sponsor approves only after security checks. "
+                "Confirm the checks passed, then approve."
+            ),
+            record=record,
+        )
     if to_state == STATE_RETIRED and not (
-        credentials_destroyed and mandates_terminated
+        principal_decision_confirmed
+        and finance_confirmed_open_work_closed
+        and credentials_destroyed
+        and mandates_terminated
     ):
         missing = []
+        if not principal_decision_confirmed:
+            missing.append("the principal's retirement decision")
+        if not finance_confirmed_open_work_closed:
+            missing.append(
+                "finance confirmation that open work is closed"
+            )
         if not credentials_destroyed:
             missing.append("credentials destroyed")
         if not mandates_terminated:
@@ -380,6 +422,8 @@ def register_successor(
         at_time=at_time,
         predecessor_agent_id=predecessor_agent_id,
         inherited_record_ids=inherited,
+        revocation_owner_id=predecessor.revocation_owner_id,
+        security_officer_id=predecessor.security_officer_id,
     )
     if not decision.accepted:
         return SuccessorDecision(

@@ -7,7 +7,7 @@ Run from the repository root:
 The registry holds the principal, sponsor, and operator records
 first. The procurement agent registers in the created state with a
 declared 3600-second revocation budget. A duplicate submission, a
-clone claiming the same identity from another workload, a clone
+copy claiming the same identity from another workload, a copy
 under a new identifier, and a registration with no sponsor record
 are each rejected with their own reason. The registry is a local
 simulation with invented example records.
@@ -66,10 +66,10 @@ def main() -> None:
 
     show("The same registration submitted again:",
          registry.register_agent(**CASE))
-    show("A clone claiming the identity from another workload:",
+    show("A copy claiming the identity from another workload:",
          registry.register_agent(
              **{**CASE, "workload_id": "workload-attacker-copy"}))
-    show("A clone under a new identifier, same purpose and "
+    show("A copy under a new identifier, same purpose and "
          "workload:",
          registry.register_agent(
              **{**CASE, "agent_id": "agent-procurement-copy"}))

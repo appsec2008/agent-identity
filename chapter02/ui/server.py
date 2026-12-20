@@ -11,7 +11,7 @@ The page has one panel per Chapter 2 use case:
 
 1. Agent registration: register an agent under a principal,
    sponsor, and operator, then try a duplicate, two kinds of
-   clone, a missing sponsor record, and a retired identifier.
+   copy, a missing sponsor record, and a retired identifier.
 2. Lifecycle: run the agent through created, approved, active,
    suspended, and retired; try skipping approval, returning a
    revoked agent to active, retiring without confirmations, and
@@ -102,6 +102,7 @@ DISCLAIMER = (
 
 AGENT = "agent-procurement-01"
 PRINCIPAL = "principal-operations-director"
+REVOCATION_OWNER = "revocation-owner-operations-manager"
 SPONSOR = "sponsor-procurement-lead"
 OPERATOR = "operator-platform-team"
 CASE_PURPOSE = "Place purchase orders for production components."
@@ -166,6 +167,7 @@ def _activate_case_agent(registry) -> None:
         registry, AGENT, "approved", actor_id=SPONSOR,
         actor_role="sponsor", at_time="2026-12-20T10:00:00Z",
         reason="Purpose, operator, and budget checked.",
+        security_checks_passed=True,
     )
     transition(
         registry, AGENT, "active", actor_id=OPERATOR,
@@ -181,8 +183,8 @@ def registration_decision(payload: dict[str, Any]) -> dict[str, Any]:
     """Panel 1: one registration attempt against the case registry.
 
     The case agent is already registered. The scenario chooses the
-    attempt: a genuinely new agent, a duplicate, a clone claiming
-    the identity from another workload, a clone under a new
+    attempt: a genuinely new agent, a duplicate, a copy claiming
+    the identity from another workload, a copy under a new
     identifier, a sponsor with no record, or reuse of a retired
     identifier.
     """
@@ -231,6 +233,8 @@ def registration_decision(payload: dict[str, Any]) -> dict[str, Any]:
             at_time="2027-06-01T09:00:00Z",
             reason="Work ended.", credentials_destroyed=True,
             mandates_terminated=True,
+            principal_decision_confirmed=True,
+            finance_confirmed_open_work_closed=True,
         )
         agent_id = AGENT
         purpose = "A different purpose entirely."
@@ -299,7 +303,8 @@ def lifecycle_run(payload: dict[str, Any]) -> dict[str, Any]:
              "2026-12-20T09:30:00Z", "Skip approval and start.")
     elif scenario == "full_lifecycle":
         move("approved", SPONSOR, "sponsor",
-             "2026-12-20T10:00:00Z", "Checked and approved.")
+             "2026-12-20T10:00:00Z", "Checked and approved.",
+             security_checks_passed=True)
         move("active", OPERATOR, "operator",
              "2026-12-20T11:00:00Z", "Workload started.")
         move("suspended", SPONSOR, "sponsor",
@@ -310,17 +315,21 @@ def lifecycle_run(payload: dict[str, Any]) -> dict[str, Any]:
              "2027-01-06T10:00:00Z", "Review finished.")
         move("retired", PRINCIPAL, "principal",
              "2027-06-01T09:00:00Z", "Replacement ready.",
-             credentials_destroyed=True, mandates_terminated=True)
+             credentials_destroyed=True, mandates_terminated=True,
+             principal_decision_confirmed=True,
+             finance_confirmed_open_work_closed=True)
     elif scenario == "revoked_return":
         _activate_case_agent(registry)
-        move("revoked", PRINCIPAL, "principal",
+        move("revoked", REVOCATION_OWNER, "revocation_owner",
              "2027-02-01T09:00:00Z",
              "Mandate withdrawn after the excess order.")
         move("active", OPERATOR, "operator",
              "2027-02-02T09:00:00Z", "Try to bring it back.")
         move("retired", OPERATOR, "operator",
              "2027-02-03T09:00:00Z", "Close the record.",
-             credentials_destroyed=True, mandates_terminated=True)
+             credentials_destroyed=True, mandates_terminated=True,
+             principal_decision_confirmed=True,
+             finance_confirmed_open_work_closed=True)
     elif scenario == "retire_unconfirmed":
         _activate_case_agent(registry)
         move("retired", PRINCIPAL, "principal",
@@ -328,12 +337,16 @@ def lifecycle_run(payload: dict[str, Any]) -> dict[str, Any]:
         move("retired", PRINCIPAL, "principal",
              "2027-06-01T10:00:00Z",
              "Credentials destroyed; mandates terminated.",
-             credentials_destroyed=True, mandates_terminated=True)
+             credentials_destroyed=True, mandates_terminated=True,
+             principal_decision_confirmed=True,
+             finance_confirmed_open_work_closed=True)
     elif scenario == "successor":
         _activate_case_agent(registry)
         move("retired", PRINCIPAL, "principal",
              "2027-06-01T09:00:00Z", "Replacement ready.",
-             credentials_destroyed=True, mandates_terminated=True)
+             credentials_destroyed=True, mandates_terminated=True,
+             principal_decision_confirmed=True,
+             finance_confirmed_open_work_closed=True)
         decision = register_successor(
             registry, AGENT,
             new_agent_id="agent-procurement-02",
@@ -706,7 +719,7 @@ Identities · Agent Identity code</title>
       <div><strong>Start with a preset.</strong> Each panel opens with
       the book's case already run. Preset buttons load the scenarios
       the chapter describes.</div>
-      <div><strong>Then break it.</strong> Submit a clone, skip
+      <div><strong>Then break it.</strong> Submit a copy, skip
       approval, make the sponsor leave, stretch the cache. The
       rejection names its reason code.</div>
       <div><strong>Read the record.</strong> Every panel shows the
@@ -720,21 +733,21 @@ Identities · Agent Identity code</title>
       <h2>Agent registration</h2>
       <p class="panel-sub">The procurement agent
       (<code>agent-procurement-01</code>) is already registered in
-      the created state. Try to register it again, clone it, or
+      the created state. Try to register it again, copy it, or
       register a new agent.</p></div></div>
     <div class="teach"><strong>What this proves:</strong>
     registration needs a principal, a sponsor, an operator, and a
     stated purpose, and it gives the agent no authority. A
-    duplicate, a clone, and a reused retired identifier are each
+    duplicate, a copy, and a reused retired identifier are each
     rejected with their own reason code.</div>
     <div class="presets"><span>Presets</span>
       <button class="chip" data-reg="register_new">Register a new
       catalogue agent</button>
       <button class="chip" data-reg="duplicate">Duplicate
       submission</button>
-      <button class="chip" data-reg="clone_same_id">Clone, same
+      <button class="chip" data-reg="clone_same_id">Copy, same
       identifier</button>
-      <button class="chip" data-reg="clone_new_id">Clone, new
+      <button class="chip" data-reg="clone_new_id">Copy, new
       identifier</button>
       <button class="chip" data-reg="missing_sponsor">Sponsor with
       no record</button>

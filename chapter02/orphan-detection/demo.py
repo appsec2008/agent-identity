@@ -51,7 +51,8 @@ def main() -> None:
     transition(registry, AGENT, "approved",
                actor_id="sponsor-procurement-lead",
                actor_role="sponsor",
-               at_time="2026-12-20T10:00:00Z", reason="Approved.")
+               at_time="2026-12-20T10:00:00Z", reason="Approved.",
+               security_checks_passed=True)
     transition(registry, AGENT, "active",
                actor_id="operator-platform-team",
                actor_role="operator",

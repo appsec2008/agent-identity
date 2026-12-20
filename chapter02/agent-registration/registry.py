@@ -14,7 +14,7 @@ so the reader can tell them apart:
 
 - a duplicate: the same agent identifier submitted again with the
   same details;
-- a clone: the same agent identifier claimed by a different
+- a copy: the same agent identifier claimed by a different
   workload, or a new identifier claiming the same principal,
   purpose, and workload as a live agent;
 - a reused identifier: an identifier that belonged to a retired
@@ -88,6 +88,8 @@ class AgentRegistration:
     updated_at: str = ""
     predecessor_agent_id: Optional[str] = None
     inherited_record_ids: tuple[str, ...] = ()
+    revocation_owner_id: str = ""
+    security_officer_id: str = ""
     credentials_destroyed_at: Optional[str] = None
     mandates_terminated_at: Optional[str] = None
     previous_hash: Optional[str] = None
@@ -124,7 +126,7 @@ class AgentRegistration:
         )
 
     def fingerprint(self) -> tuple[str, str, str]:
-        """The details that make this agent this agent, not a clone.
+        """The details that make this agent this agent, not a copy.
 
         Two live registrations with the same principal, the same
         stated purpose, and the same workload are one agent claimed
@@ -157,6 +159,8 @@ class AgentRegistration:
             "updated_at": self.updated_at,
             "predecessor_agent_id": self.predecessor_agent_id,
             "inherited_record_ids": list(self.inherited_record_ids),
+            "revocation_owner_id": self.revocation_owner_id,
+            "security_officer_id": self.security_officer_id,
             "credentials_destroyed_at": self.credentials_destroyed_at,
             "mandates_terminated_at": self.mandates_terminated_at,
             "previous_hash": self.previous_hash,
@@ -407,13 +411,15 @@ class IdentityRegistry:
         at_time: str,
         predecessor_agent_id: Optional[str] = None,
         inherited_record_ids: tuple[str, ...] = (),
+        revocation_owner_id: str = "",
+        security_officer_id: str = "",
     ) -> RegistrationDecision:
         """Register one new agent, or reject the attempt with a reason.
 
         The principal, sponsor, and operator records must already
         exist and be active, and the purpose must be stated: an
         agent with nobody answerable for it is never created. A
-        duplicate, a clone, and a reused retired identifier are
+        duplicate, a copy, and a reused retired identifier are
         each rejected with their own reason code. An accepted agent
         starts in the created state; approval and activation are
         separate lifecycle steps, so registration alone gives the
@@ -450,6 +456,8 @@ class IdentityRegistry:
             updated_at=at_time,
             predecessor_agent_id=predecessor_agent_id,
             inherited_record_ids=tuple(inherited_record_ids),
+            revocation_owner_id=revocation_owner_id,
+            security_officer_id=security_officer_id,
         )
         clash = self._identity_clash(candidate)
         if clash is not None:
@@ -534,7 +542,7 @@ class IdentityRegistry:
     def _identity_clash(
         self, candidate: AgentRegistration
     ) -> Optional[RegistrationDecision]:
-        """Reject duplicates, clones, and reused identifiers."""
+        """Reject duplicates, copies, and reused identifiers."""
         existing = self._agents.get(candidate.agent_id)
         if existing is not None:
             if existing.state == STATE_RETIRED:
@@ -571,7 +579,7 @@ class IdentityRegistry:
                     "registered, but this submission claims a "
                     "different principal, purpose, or workload. "
                     "One identifier names one agent; a second "
-                    "claimant is treated as a clone and rejected."
+                    "claimant is treated as a copy and rejected."
                 ),
             )
         if candidate.agent_id in self._ever_used_agent_ids:
@@ -594,7 +602,7 @@ class IdentityRegistry:
                         "A live agent already holds this principal, "
                         f"purpose, and workload: {other.agent_id!r} "
                         f"(state {other.state}). A second "
-                        "identifier for the same agent is a clone "
+                        "identifier for the same agent is a copy "
                         "claim and is rejected. Retire the first "
                         "agent and register a successor instead."
                     ),
@@ -706,6 +714,8 @@ def build_case_registry() -> IdentityRegistry:
         workload_id="workload-procurement-service",
         revocation_budget_seconds=3600,
         at_time="2026-12-20T09:00:00Z",
+        revocation_owner_id="revocation-owner-operations-manager",
+        security_officer_id="security-officer-identity-team",
     )
     if not decision.accepted:  # pragma: no cover - case is fixed
         raise RuntimeError(decision.reason)

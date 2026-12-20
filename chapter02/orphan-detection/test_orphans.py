@@ -36,7 +36,7 @@ def active_registry():
     registry = build_case_registry()
     transition(registry, AGENT, "approved", actor_id=SPONSOR,
                actor_role="sponsor", at_time="2026-12-20T10:00:00Z",
-               reason="Approved.")
+               reason="Approved.", security_checks_passed=True)
     transition(registry, AGENT, "active", actor_id=OPERATOR,
                actor_role="operator",
                at_time="2026-12-20T11:00:00Z", reason="Activated.")
@@ -102,6 +102,8 @@ class OrphanTest(unittest.TestCase):
             actor_role="principal", at_time="2027-06-01T09:00:00Z",
             reason="Work ended.", credentials_destroyed=True,
             mandates_terminated=True,
+            principal_decision_confirmed=True,
+            finance_confirmed_open_work_closed=True,
         )
         registry.set_sponsor_status(SPONSOR, "left")
         registry.remove_principal_record(PRINCIPAL)
